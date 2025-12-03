@@ -1,0 +1,42 @@
+services:
+  # PostgreSQL for state persistence
+  postgres:
+    image: postgres:16-alpine
+    container_name: redflow-postgres
+    environment:
+      POSTGRES_USER: redflow
+      POSTGRES_PASSWORD: redflow
+      POSTGRES_DB: redflow
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U redflow"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # DVWA - Vulnerable web application for testing
+  dvwa:
+    image: vulnerables/web-dvwa:latest
+    container_name: redflow-dvwa
+    ports:
+      - "8080:80"
+    depends_on:
+      - dvwa-db
+
+  dvwa-db:
+    image: mariadb:10.6
+    container_name: redflow-dvwa-db
+    environment:
+      MYSQL_ROOT_PASSWORD: dvwa
+      MYSQL_DATABASE: dvwa
+      MYSQL_USER: dvwa
+      MYSQL_PASSWORD: p@ssw0rd
+    volumes:
+      - dvwa_data:/var/lib/mysql
+
+volumes:
+  postgres_data:
+  dvwa_data:
