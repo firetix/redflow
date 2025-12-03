@@ -1,0 +1,7 @@
+{
+  "dependencies": ["./"],
+  "graphs": {
+    "pentest": "./src/graph/builder.py:build_graph"
+  },
+  "env": ".env"
+}
