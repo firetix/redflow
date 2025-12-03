@@ -10,6 +10,16 @@
 
 ---
 
+## Research References
+
+> This plan has been validated against official documentation. See:
+> - `docs/research/2025-12-03-best-practices-research.md` for full research notes
+> - [LangGraph Docs](https://langchain-ai.github.io/langgraph/)
+> - [langchain-mcp-adapters](https://github.com/langchain-ai/langchain-mcp-adapters)
+> - [MCP for Security](https://github.com/cyproxio/mcp-for-security)
+
+---
+
 ## Task 1: Project Setup
 
 **Files:**
@@ -29,10 +39,11 @@ requires-python = ">=3.11"
 
 dependencies = [
     "langgraph>=0.2.0",
+    "langgraph-checkpoint-postgres>=2.0.0",  # PostgreSQL checkpointing
     "langchain-anthropic>=0.2.0",
     "langchain-mcp-adapters>=0.1.0",
     "langsmith>=0.1.0",
-    "psycopg[binary]>=3.1.0",
+    "psycopg[binary,pool]>=3.1.0",  # Note: pool for connection pooling
     "sqlalchemy>=2.0.0",
     "alembic>=1.13.0",
     "typer>=0.12.0",
@@ -112,10 +123,24 @@ htmlcov/
 """RedFlow: AI-Orchestrated Pentesting Operator."""
 ```
 
-**Step 5: Commit**
+**Step 5: Create langgraph.json (Required for LangGraph Studio)**
+
+> **IMPORTANT:** This file is required for LangGraph Studio to visualize and debug your graph.
+
+```json
+{
+  "dependencies": ["./"],
+  "graphs": {
+    "pentest": "./src/graph/builder.py:build_graph"
+  },
+  "env": ".env"
+}
+```
+
+**Step 6: Commit**
 
 ```bash
-git add pyproject.toml .env.example .gitignore src/__init__.py
+git add pyproject.toml .env.example .gitignore src/__init__.py langgraph.json
 git commit -m "chore: initialize project structure"
 ```
 
@@ -1138,21 +1163,27 @@ Expected: FAIL with `ModuleNotFoundError`
 
 Create `src/tools/mcp_client.py`:
 
+> **IMPORTANT (v0.1.0+ Change):** `MultiServerMCPClient` no longer supports async context manager.
+> It is now stateless by default - each tool invocation creates a fresh session.
+
 ```python
 """MCP client configuration for security tools."""
 from typing import Any
 
 # MCP server configurations
 # These are existing community MCP servers for security tools
+# See: https://github.com/cyproxio/mcp-for-security
 MCP_SERVERS: dict[str, dict[str, Any]] = {
     "security-tools": {
         "command": "npx",
         "args": ["-y", "@cyproxio/mcp-for-security"],
-        "description": "Nmap, Nuclei, SQLMap, FFUF, Masscan",
+        "transport": "stdio",  # Required: specify transport type
+        "description": "Nmap, Nuclei, SQLMap, FFUF, Masscan (23 tools)",
     },
     "nuclei": {
         "command": "npx",
         "args": ["-y", "@mark3labs/nuclei-mcp"],
+        "transport": "stdio",
         "description": "Dedicated Nuclei vulnerability scanner",
     },
 }
@@ -1174,22 +1205,36 @@ def get_mcp_config(servers: list[str] | None = None) -> dict[str, dict[str, Any]
     return {name: MCP_SERVERS[name] for name in servers if name in MCP_SERVERS}
 
 
-async def create_mcp_client():
+def create_mcp_client(servers: list[str] | None = None):
     """
     Create an MCP client connected to security tool servers.
 
+    NOTE: As of v0.1.0, MultiServerMCPClient is stateless.
+    Each tool invocation creates a fresh session automatically.
+
     Usage:
-        async with create_mcp_client() as client:
-            tools = client.get_tools()
-            # Use tools with LangGraph agent
+        client = create_mcp_client()
+        tools = await client.get_tools()
+        # Use tools with LangGraph agent
 
     Returns:
-        MultiServerMCPClient context manager
+        MultiServerMCPClient instance (not a context manager)
     """
-    from langchain_mcp_adapters import MultiServerMCPClient
+    from langchain_mcp_adapters.client import MultiServerMCPClient
 
-    config = get_mcp_config()
+    config = get_mcp_config(servers)
     return MultiServerMCPClient(config)
+
+
+async def get_security_tools():
+    """
+    Convenience function to get all security tools.
+
+    Returns:
+        List of LangChain-compatible tools from MCP servers
+    """
+    client = create_mcp_client(["security-tools"])
+    return await client.get_tools()
 ```
 
 **Step 4: Run test to verify it passes**
