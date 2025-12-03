@@ -1,23 +1,57 @@
 # Python
 __pycache__/
 *.py[cod]
+*.pyo
 *.egg-info/
+*.egg
 dist/
+build/
 .venv/
 venv/
+.python-version
+
+# uv
+.uv/
 
 # Environment
 .env
+.envrc
 
 # IDE
 .idea/
 .vscode/
 *.swp
+*.swo
+*~
 
 # Testing
 .pytest_cache/
 .coverage
 htmlcov/
+.tox/
+.nox/
+
+# Database
+*.db
+*.sqlite
+*.sqlite3
+
+# Logs
+*.log
+logs/
 
 # OS
 .DS_Store
+Thumbs.db
+
+# Security tool outputs
+*.nmap
+*.xml
+*.json.bak
+
+# Jupyter
+.ipynb_checkpoints/
+
+# mypy / ruff
+.mypy_cache/
+.ruff_cache/
